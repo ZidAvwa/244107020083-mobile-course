@@ -1,3 +1,6 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,13 +29,19 @@ class DebugPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('FCM token (truncated)',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            Text(truncateToken(token),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 18)),
+            const Text(
+              'FCM token (truncated)',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            Text(
+              truncateToken(token),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 18),
+            ),
             if (tokenAsync.hasError)
-              Text('Token error: ${tokenAsync.error}',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Text(
+                'Token error: ${tokenAsync.error}',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -51,19 +60,25 @@ class DebugPage extends ConsumerWidget {
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                                content: Text('Token copied to clipboard')),
+                              content: Text('Token copied to clipboard'),
+                            ),
                           );
                         },
                 ),
               ],
             ),
+            if (kDebugMode &&
+                Firebase.apps.isNotEmpty &&
+                (defaultTargetPlatform == TargetPlatform.android ||
+                    defaultTargetPlatform == TargetPlatform.iOS))
+              OutlinedButton.icon(
+                icon: const Icon(Icons.warning_amber),
+                label: const Text('Send test crash (debug only)'),
+                onPressed: FirebaseCrashlytics.instance.crash,
+              ),
             const Divider(height: 32),
             const Text('Events', style: TextStyle(fontWeight: FontWeight.bold)),
-            Expanded(
-              child: ListView(
-                children: [for (final l in log) Text(l)],
-              ),
-            ),
+            Expanded(child: ListView(children: [for (final l in log) Text(l)])),
           ],
         ),
       ),

@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,19 +29,35 @@ Future<void> main() async {
     await Firebase.initializeApp(); // needs android/app/google-services.json
     registerBackgroundHandler();
     firebaseReady = true;
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      unawaited(
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true),
+      );
+      return true;
+    };
+    await FirebaseAnalytics.instance.logEvent(name: 'app_started');
   } catch (e) {
-    log.add('Firebase init failed: $e');
+    log.add('Firebase setup failed: $e');
   }
 
-  runApp(UncontrolledProviderScope(
-    container: container,
-    child: CampusNotifyApp(container: container, firebaseReady: firebaseReady),
-  ));
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: CampusNotifyApp(
+        container: container,
+        firebaseReady: firebaseReady,
+      ),
+    ),
+  );
 }
 
 class CampusNotifyApp extends StatefulWidget {
-  const CampusNotifyApp(
-      {super.key, required this.container, required this.firebaseReady});
+  const CampusNotifyApp({
+    super.key,
+    required this.container,
+    required this.firebaseReady,
+  });
   final ProviderContainer container;
   final bool firebaseReady;
 
@@ -72,8 +93,7 @@ class _CampusNotifyAppState extends State<CampusNotifyApp> {
         GoRoute(path: AppRoutes.debug, builder: (_, _) => const DebugPage()),
         GoRoute(
           path: AppRoutes.announcementPattern,
-          builder: (_, s) =>
-              AnnouncementPage(id: s.pathParameters['id'] ?? ''),
+          builder: (_, s) => AnnouncementPage(id: s.pathParameters['id'] ?? ''),
         ),
       ],
     );
@@ -91,9 +111,6 @@ class _CampusNotifyAppState extends State<CampusNotifyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'Campus Notify',
-      routerConfig: _router,
-    );
+    return MaterialApp.router(title: 'Campus Notify', routerConfig: _router);
   }
 }
