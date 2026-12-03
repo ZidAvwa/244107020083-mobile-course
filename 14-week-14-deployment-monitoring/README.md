@@ -1,136 +1,72 @@
-# Flutter Week 13 - CI/CD and Automation
+# Week 14 - Deployment and Monitoring
 
-This project adds a GitHub Actions workflow for the Week 13 Flutter app. It
-automates formatting checks, static analysis, tests, and Android release
-artifact builds so results can be reviewed for pull requests and pushes to the
-`develop` and `main` branches.
+This project prepares Campus Notify beta build `1.0.0+2` and configures Firebase
+Crashlytics and Analytics for release monitoring.
 
-## Project Stages
+## Validate and build
 
-### 1. CI/CD workflow
-
-The workflow is at the repository root in
-`.github/workflows/week13-flutter-ci.yml`. GitHub only discovers workflow files
-from the repository-root `.github/workflows/` directory; the workflow runs its
-commands from this Week 13 project folder.
-
-For pull requests targeting `develop` or `main` and pushes to either branch
-that change this project (or the workflow), it:
-
-1. Checks out the repository and configures Java 17 and Flutter 3.47.2 stable.
-2. Gets dependencies and checks formatting for unit/widget tests, the
-   integration test, and test driver.
-3. Runs `flutter analyze --fatal-infos` and `flutter test --coverage`.
-4. Builds a release APK and Android App Bundle (AAB).
-5. Uploads both files as the `android-builds-<run number>` artifact for seven
-   days.
-
-The workflow can also be started manually with `workflow_dispatch`. It has
-read-only repository permissions and cancels an older run when a newer run for
-the same ref starts.
-
-### 2. Run the checks locally
-
-From PowerShell:
+Run in this directory:
 
 ```powershell
 flutter pub get
-dart format --output=none --set-exit-if-changed test integration_test test_driver
+dart format --output=none --set-exit-if-changed lib/main.dart lib/features/notifications/presentation/pages/debug_page.dart
 flutter analyze --fatal-infos
 flutter test --coverage
-```
-
-The format gate covers test and integration-test code. The existing app `lib/`
-files were left untouched because they are outside this Week 13 change; they
-are not covered by this formatting gate. A test failure or analyzer/format
-failure makes the workflow fail before it builds or uploads artifacts.
-
-### 3. APK and AAB artifacts
-
-After all checks pass, the workflow runs:
-
-```powershell
-flutter build apk --release
 flutter build appbundle --release
 ```
 
-Expected output paths:
+The AAB is written to
+`build/app/outputs/bundle/release/app-release.aab`. The current Android release
+variant uses the debug signing configuration, so this artifact is for testing
+only and must not be published to Google Play.
 
-- `build/app/outputs/flutter-apk/app-release.apk`
-- `build/app/outputs/bundle/release/app-release.aab`
+## Firebase monitoring
 
-To download them, open the repository on GitHub, select **Actions**, open the
-successful **Week 13 Flutter CI** run, and download
-`android-builds-<run number>` under **Artifacts**.
+Android Firebase configuration is read from
+`android/app/google-services.json`; Google Analytics must also be enabled for
+the Firebase project. Startup reports uncaught Flutter and asynchronous errors
+to Crashlytics and records a non-sensitive `app_started` Analytics event.
 
-**Important signing limitation:** `android/app/build.gradle.kts` currently
-signs the release variant with the debug signing configuration. These builds
-are for CI evidence and testing only; they are not production-signed and must
-not be published to Google Play. A future release workflow should use a
-protected signing key stored as a GitHub Actions secret and must not expose it
-to pull-request builds.
+On a debug Android/iOS build, open **Debug** and tap **Send test crash** to
+verify fatal crash reporting on a test device. Restart the app, then check the
+Crashlytics dashboard. Never trigger this on a release build or a user's device.
 
-### 4. Versions, secrets, and security
+## Beta distribution and evidence
 
-The current version in `pubspec.yaml` is `1.0.0+1`: `1.0.0` is the semantic
-version and `1` is the Android build number. For a new release, increment the
-appropriate semantic version component and increase the build number. Tag a
-release only after the relevant workflow checks pass.
+Use the Play Console **Internal testing** track and share its opt-in link only
+with testers. If Play Console access is unavailable, Firebase App Distribution
+is a private alternative. Record the actual build, device/OS, test results,
+findings, and distribution evidence in [docs/release-report.md](docs/release-report.md).
+Do not claim a dashboard report or distribution that was not verified.
 
-This CI workflow needs no repository write permission or application secrets.
-Do not put passwords, API tokens, or signing keys in source code or pass
-secrets using `--dart-define`; values compiled into an app can be extracted.
-The workflow does not publish to the Play Store.
+## Evidence to capture
 
-### 5. Running and evaluating the pipeline
+Save actual screenshots in `screenshots/` using these names. Embed the captures
+in this README as shown below. Do not upload the debug-signed AAB to Google Play.
 
-Push this branch and open a pull request targeting `develop`. In **Actions**,
-open the run for that pull request and review each step. Confirm the formatting,
-analysis, and test steps pass and that the APK and AAB are listed in the
-artifact. After the feature PR is merged into `develop`, open a second pull
-request from `develop` to `main` and review its Actions run too.
+- `week14-formatting.png` - formatting check output.
+- `week14-analysis.png` - analyzer result.
+- `week14-tests.png` - test result showing all 14 tests passed.
+- `week14-aab-build.png` - successful AAB build and output path.
+- `week14-device-test.png` - Campus Notify running on an Android device
+  (reused from the same app's Week 10 evidence).
+- `week14-distribution.png` - Firebase App Distribution release and tester
+  status.
 
-For a controlled failure check, make a temporary change to an existing test
-assertion on a separate branch, commit and push that branch, and open a
-temporary pull request targeting `develop`. Confirm the Actions run fails at the
-test step, then close the temporary pull request and delete its branch. Keep
-this experiment separate from the real Week 13 pull request; never merge the
-failing test or disable the check to make CI green.
+The distribution screenshot shows one tester invited, with zero accepted
+invitations or downloads so far. The app has not yet been verified on a
+tester's device. Crashlytics and Analytics dashboard screenshots can be added
+after those events have been verified; see the release report for current
+limitations.
 
-Record the successful run's commit SHA and artifact name. If a build fails,
-inspect the first failing step and its complete log, then rerun the corrected
-commit. A successful build alone does not mean the app is ready to publish:
-signing, app configuration, permissions, and target-device testing still need
-review.
+![Dart formatting check](./screenshots/week14-formatting.png)
 
-**Validation:** the test/integration formatting gate passed;
-`flutter analyze --fatal-infos` reported no issues; all 14 tests passed with
-coverage enabled; and both release artifacts built successfully. The local
-Android builds emitted non-fatal Gradle/Kotlin plugin and Android SDK XML
-version warnings. GitHub Actions also succeeded on the Week 13 pull request to
-`develop` and uploaded the `android-builds-1` artifact. The run showed two
-non-fatal action deprecation warnings.
+![Flutter analyzer result](./screenshots/week14-analysis.png)
 
-### 6. Evidence and reflection
+![Flutter test results](./screenshots/week14-tests.png)
 
-#### Local checks
+![Successful Android App Bundle build](./screenshots/week14-aab-build.png)
 
-![Local formatting, analysis, and test results](./screenshots/ci-local-checks.png)
+![Campus Notify running on an Android device](./screenshots/week14-device-test.png)
 
-#### Android builds
-
-![Local APK and AAB build results](./screenshots/android-builds.png)
-
-#### GitHub Actions artifact
-
-![Successful CI run and uploaded Android artifact](./screenshots/android-artifacts.png)
-
-**Reflection**
-
-- The test formatting gate, analysis, and tests detect style, static, or
-  behavior problems before a pull request can be merged; app-source formatting
-  remains outside this workflow's gate.
-- A failing build is easier to investigate when its run is tied to a commit and
-  its complete logs show which step and tool version failed.
-- Production signing, device validation, permissions, and release approval
-  still need human review; this workflow only builds and stores artifacts.
+![Private beta distribution evidence](./screenshots/week14-distribution.png)
